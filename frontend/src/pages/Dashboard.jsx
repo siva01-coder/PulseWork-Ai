@@ -1,114 +1,90 @@
 
-import { useOutletContext } from "react-router-dom";
-import {
-  ClipboardList,
-  CheckCircle2,
-  Clock3,
-  TrendingUp,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import api from "../services/api";
 
 export default function Dashboard() {
-  const { tasks } = useOutletContext();
+  const [tasks, setTasks] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const completed = tasks.filter(
-    (task) => task.status === "Completed"
-  ).length;
+  useEffect(() => {
+    let active = true;
 
-  const inProgress = tasks.filter(
-    (task) => task.status === "In Progress"
-  ).length;
+    async function fetchTasks() {
+      try {
+        setLoading(true);
+        setError("");
 
-  const stats = [
-    {
-      title: "Total Tasks",
-      value: tasks.length,
-      icon: ClipboardList,
-    },
-    {
-      title: "Completed",
-      value: completed,
-      icon: CheckCircle2,
-    },
-    {
-      title: "In Progress",
-      value: inProgress,
-      icon: Clock3,
-    },
-    {
-      title: "Completion Rate",
-      value: tasks.length
-        ? `${Math.round((completed / tasks.length) * 100)}%`
-        : "0%",
-      icon: TrendingUp,
-    },
-  ];
+        const response = await api.get("/api/tasks");
+
+        if (active) {
+          setTasks(response.data.tasks);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err.response?.data?.message ||
+            err.message ||
+            "Unable to load tasks."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchTasks();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return <p className="p-6">Loading tasks...</p>;
+  }
+
+  if (error) {
+    return (
+      <div className="m-6 rounded-xl bg-red-50 p-5 text-red-700">
+        {error}
+        <button
+          onClick={() => window.location.reload()}
+          className="ml-3 underline"
+        >
+          Retry
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div>
-      <div className="mb-8">
-        <p className="text-sm text-slate-500">
-          Internship Workspace
-        </p>
+      <h1 className="text-3xl font-bold">InternTrack Dashboard</h1>
 
-        <h1 className="mt-2 text-3xl font-bold text-slate-900">
-          Dashboard
-        </h1>
+      <p className="mt-2 text-slate-500">
+        Tasks fetched from Express backend.
+      </p>
 
-        <p className="mt-2 text-slate-500">
-          Welcome back! Here is your internship overview.
-        </p>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-
-          return (
-            <div
-              key={stat.title}
-              className="rounded-2xl bg-white p-5 shadow-sm"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-sm text-slate-500">
-                  {stat.title}
-                </p>
-
-                <div className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
-                  <Icon size={20} />
-                </div>
-              </div>
-
-              <h2 className="mt-4 text-3xl font-bold">
-                {stat.value}
-              </h2>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-7 rounded-2xl bg-white p-6 shadow-sm">
-        <h2 className="text-lg font-bold">Internship Progress</h2>
-
-        <p className="mt-2 text-sm text-slate-500">
-          Keep completing your assigned tasks to reach your goals.
-        </p>
-
-        <div className="mt-5 h-3 rounded-full bg-slate-100">
+      <div className="mt-6 grid gap-4 md:grid-cols-2">
+        {tasks.map((task) => (
           <div
-            className="h-3 rounded-full bg-indigo-600 transition-all"
-            style={{
-              width: `${
-                tasks.length
-                  ? (completed / tasks.length) * 100
-                  : 0
-              }%`,
-            }}
-          />
-        </div>
+            key={task.id}
+            className="rounded-xl bg-white p-5 shadow-sm"
+          >
+            <h2 className="font-bold">{task.title}</h2>
 
-        <p className="mt-2 text-sm text-slate-500">
-          {completed} of {tasks.length} tasks completed
-        </p>
+            <p className="mt-2 text-sm text-slate-500">
+              Status: {task.status}
+            </p>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Priority: {task.priority}
+            </p>
+          </div>
+        ))}
       </div>
     </div>
   );
